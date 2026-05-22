@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SnakePlay</title>
+
+<style>
+
+*{
+    margin:0;
+    padding:0;
+    box-sizing:border-box;
+    font-family:Arial,sans-serif;
+}
+
+body{
+    background:#050505;
+    color:white;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    min-height:100vh;
+    overflow:auto;
+}
+
+/* NEON GRID */
+
+body::before{
+
+    content:"";
+
+    position:fixed;
+
+    inset:0;
+
+    background:
+    repeating-linear-gradient(
+        90deg,
+        transparent 0px,
+        transparent 40px,
+        rgba(0,255,150,0.08) 40px,
+        rgba(0,255,150,0.08) 80px
+    ),
+
+    repeating-linear-gradient(
+        0deg,
+        transparent 0px,
+        transparent 40px,
+        rgba(0,255,150,0.08) 40px,
+        rgba(0,255,150,0.08) 80px
+    );
+
+    pointer-events:none;
+}
+
+.container{
+
+    text-align:center;
+
+    width:100%;
+
+    max-width:650px;
+
+    padding:20px;
+}
+
+h1{
+
+    font-size:60px;
+
+    color:#7CFC00;
+
+    text-shadow:
+    0 0 10px #7CFC00,
+    0 0 20px #00ff99,
+    0 0 40px #00ff99;
+}
+
+.subtitle{
+
+    margin-top:10px;
+
+    margin-bottom:20px;
+
+    color:#ddd;
+
+    font-size:22px;
+
+    text-shadow:
+    0 0 10px #00ff99;
+}
+
+canvas{
+
+    background:#111;
+
+    border:4px solid #00ff99;
+
+    border-radius:25px;
+
+    box-shadow:
+    0 0 20px #00ff99,
+    0 0 40px #00ff99;
+
+    max-width:100%;
+}
+
+.info{
+
+    margin:20px auto;
+
+    padding:15px;
+
+    width:100%;
+    max-width:500px;
+
+    border-radius:20px;
+
+    border:2px solid rgba(0,255,150,0.4);
+
+    background:rgba(0,0,0,0.4);
+
+    display:flex;
+
+    justify-content:space-between;
+
+    font-size:22px;
+}
+
+button{
+
+    margin-top:15px;
+
+    padding:12px 25px;
+
+    background:#111;
+
+    color:#00ff99;
+
+    border:2px solid #00ff99;
+
+    border-radius:15px;
+
+    cursor:pointer;
+
+    font-size:18px;
+
+    font-weight:bold;
+
+    box-shadow:
+    0 0 10px #00ff99;
+}
+
+.controls{
+
+    margin-top:20px;
+
+    line-height:2;
+
+    color:#bbb;
+}
+
+/* SETTINGS */
+
+#settingsMenu{
+
+    display:none;
+
+    margin-top:20px;
+
+    padding:20px;
+
+    background:rgba(0,0,0,0.9);
+
+    border:2px solid #00ff99;
+
+    border-radius:20px;
+
+    box-shadow:
+    0 0 20px #00ff99;
+}
+
+#settingsMenu h2{
+
+    color:#00ff99;
+
+    margin-bottom:15px;
+}
+
+#settingsMenu label{
+
+    display:block;
+
+    margin:10px 0;
+}
+
+/* GAME OVER */
+
+#gameover{
+
+    display:none;
+
+    position:fixed;
+
+    inset:0;
+
+    background:rgba(0,0,0,0.92);
+
+    justify-content:center;
+
+    align-items:center;
+
+    flex-direction:column;
+
+    font-size:60px;
+
+    color:red;
+
+    text-shadow:
+    0 0 10px red,
+    0 0 20px red;
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <h1>🐍 SnakePlay</h1>
+
+    <div class="subtitle">
+        Ein neonleuchtendes Abenteuer voller Gefahr.
+    </div>
+
+    <canvas id="game" width="500" height="500"></canvas>
+
+    <div class="info">
+
+        <div>
+            Punkte:
+            <span id="score">0</span>
+        </div>
+
+        <div>
+            Buff:
+            <span id="buff">Keiner</span>
+        </div>
+
+    </div>
+
+    <button onclick="restartGame()">
+        Neustarten
+    </button>
+
+    <button onclick="toggleSettings()">
+        ⚙ Einstellungen (I)
+    </button>
+
+    <div id="settingsMenu">
+
+        <h2>⚙ Einstellungen</h2>
+
+        <label>
+            <input type="checkbox" id="gridToggle" checked>
+            Gitter anzeigen
+        </label>
+
+        <label>
+            <input type="checkbox" id="glowToggle" checked>
+            Neon Glow
+        </label>
+
+    </div>
+
+    <div class="controls">
+
+        ⌨ Pfeiltasten = Steuerung <br>
+        🎨 C = Skin wechseln <br>
+        ⏸ SPACE = Pause <br>
+        🟢 D = Anfänger Modus <br>
+        ⚙ I = Einstellungen
+
+    </div>
+
+</div>
+
+<div id="gameover">
+
+    ☠ GAME OVER ☠
+
+    <button onclick="restartGame()">
+        Respawn
+    </button>
+
+</div>
+
+<script>
+
+const canvas =
+document.getElementById("game");
+
+const ctx =
+canvas.getContext("2d");
+
+const box = 25;
+
+let snake = [
+    {x:250,y:250}
+];
+
+let direction = "RIGHT";
+
+let food = randomFood();
+
+let score = 0;
+
+let speed = 180;
+
+let game;
+
+let paused = false;
+
+let beginnerMode = false;
+
+let settingsOpen = false;
+
+let gridEnabled = true;
+
+let glowEnabled = true;
+
+let deathBlocks = [
+    randomDeathBlock()
+];
+
+function randomFood(){
+
+    return{
+
+        x:
+        Math.floor(Math.random()*20)*box,
+
+        y:
+        Math.floor(Math.random()*20)*box
+    };
+}
+
+function randomDeathBlock(){
+
+    return{
+
+        x:
+        Math.floor(Math.random()*17)*box,
+
+        y:
+        Math.floor(Math.random()*17)*box
+    };
+}
+
+document.addEventListener(
+"keydown",
+changeDirection
+);
+
+function changeDirection(e){
+
+    const key = e.key;
+
+    if(key==="ArrowLeft" && direction!=="RIGHT")
+    direction="LEFT";
+
+    if(key==="ArrowRight" && direction!=="LEFT")
+    direction="RIGHT";
+
+    if(key==="ArrowUp" && direction!=="DOWN")
+    direction="UP";
+
+    if(key==="ArrowDown" && direction!=="UP")
+    direction="DOWN";
+
+    if(key===" ")
+    paused=!paused;
+
+    if(key==="d" || key==="D"){
+
+        beginnerMode=!beginnerMode;
+
+        speed=
+        beginnerMode
+        ? 270
+        : 180;
+
+        clearInterval(game);
+
+        game=setInterval(draw,speed);
+    }
+
+    if(key==="i" || key==="I"){
+
+        toggleSettings();
+    }
+}
+
+function toggleSettings(){
+
+    settingsOpen=!settingsOpen;
+
+    document.getElementById(
+    "settingsMenu"
+    ).style.display=
+
+    settingsOpen
+    ? "block"
+    : "none";
+}
+
+document
+.getElementById("gridToggle")
+.addEventListener("change",function(){
+
+    gridEnabled=this.checked;
+});
+
+document
+.getElementById("glowToggle")
+.addEventListener("change",function(){
+
+    glowEnabled=this.checked;
+});
+
+function gameOver(){
+
+    clearInterval(game);
+
+    document
+    .getElementById("gameover")
+    .style.display="flex";
+}
+
+function restartGame(){
+
+    clearInterval(game);
+
+    snake=[
+        {x:250,y:250}
+    ];
+
+    direction="RIGHT";
+
+    score=0;
+
+    food=randomFood();
+
+    deathBlocks=[
+        randomDeathBlock()
+    ];
+
+    document
+    .getElementById("score")
+    .innerText=score;
+
+    document
+    .getElementById("gameover")
+    .style.display="none";
+
+    game=setInterval(draw,speed);
+}
+
+function draw(){
+
+    if(paused)
+    return;
+
+    ctx.clearRect(
+    0,0,
+    canvas.width,
+    canvas.height
+    );
+
+    /* GRID */
+
+    if(gridEnabled){
+
+        ctx.strokeStyle=
+        "rgba(0,255,150,0.08)";
+
+        for(let i=0;i<=500;i+=box){
+
+            ctx.beginPath();
+
+            ctx.moveTo(i,0);
+
+            ctx.lineTo(i,500);
+
+            ctx.stroke();
+
+            ctx.beginPath();
+
+            ctx.moveTo(0,i);
+
+            ctx.lineTo(500,i);
+
+            ctx.stroke();
+        }
+    }
+
+    if(glowEnabled){
+
+        ctx.shadowBlur=20;
+
+    }else{
+
+        ctx.shadowBlur=0;
+    }
+
+    /* FOOD */
+
+    ctx.fillStyle="red";
+
+    ctx.shadowColor="red";
+
+    ctx.beginPath();
+
+    ctx.arc(
+    food.x+box/2,
+    food.y+box/2,
+    box/2.5,
+    0,
+    Math.PI*2
+    );
+
+    ctx.fill();
+
+    /* DEATH BLOCK */
+
+    ctx.fillStyle="#00ff66";
+
+    ctx.shadowColor="#00ff66";
+
+    for(let block of deathBlocks){
+
+        ctx.fillRect(
+        block.x,
+        block.y,
+        box*3,
+        box*3
+        );
+    }
+
+    /* SNAKE */
+
+    for(let i=0;i<snake.length;i++){
+
+        ctx.fillStyle=
+        i===0
+        ? "#7CFC00"
+        : "#32CD32";
+
+        ctx.shadowColor="#00ff99";
+
+        ctx.beginPath();
+
+        ctx.arc(
+        snake[i].x+box/2,
+        snake[i].y+box/2,
+        box/2,
+        0,
+        Math.PI*2
+        );
+
+        ctx.fill();
+    }
+
+    let snakeX=snake[0].x;
+    let snakeY=snake[0].y;
+
+    if(direction==="LEFT")
+    snakeX-=box;
+
+    if(direction==="RIGHT")
+    snakeX+=box;
+
+    if(direction==="UP")
+    snakeY-=box;
+
+    if(direction==="DOWN")
+    snakeY+=box;
+
+    /* TELEPORT */
+
+    if(snakeX<0)
+    snakeX=475;
+
+    if(snakeY<0)
+    snakeY=475;
+
+    if(snakeX>=500)
+    snakeX=0;
+
+    if(snakeY>=500)
+    snakeY=0;
+
+    /* ESSEN */
+
+    if(
+    snakeX===food.x &&
+    snakeY===food.y
+    ){
+
+        score++;
+
+        food=randomFood();
+
+        document
+        .getElementById("score")
+        .innerText=score;
+
+        if(score%15===0){
+
+            deathBlocks.push(
+            randomDeathBlock()
+            );
+        }
+
+    }else{
+
+        snake.pop();
+    }
+
+    /* COLLISION */
+
+    for(let block of deathBlocks){
+
+        if(
+
+        snakeX>=block.x &&
+        snakeX<block.x+box*3 &&
+
+        snakeY>=block.y &&
+        snakeY<block.y+box*3
+        ){
+
+            gameOver();
+        }
+    }
+
+    if(!beginnerMode){
+
+        for(let i=1;i<snake.length;i++){
+
+            if(
+
+            snakeX===snake[i].x &&
+            snakeY===snake[i].y
+            ){
+
+                gameOver();
+            }
+        }
+    }
+
+    snake.unshift({
+
+        x:snakeX,
+        y:snakeY
+    });
+}
+
+restartGame();
+
+</script>
+
+</body>
+</html>
